@@ -112,6 +112,7 @@ function uiKey(id) {
   return [
     S.editing && S.editing.id === id ? "e:" + S.editing.lineId : "",
     S.bayar && S.bayar.id === id ? "b:" + S.bayar.lineId : "",
+    S.kalku && (S.kalku.key.startsWith(`e:${id}:`) || S.kalku.key === "j:" + id) ? `k:${S.kalku.key}:${S.kalku.items.length}` : "",
     S.join && S.join.id === id ? "j" : "",
     S.confirm && S.confirm.kind === "hapus" && S.confirm.id === id ? "c" : "",
     S.baruId === id ? "n" : "",
@@ -130,6 +131,49 @@ function kosongPapan() {
     h("strong", null, "Belum ada yang jajan nih"),
     h("span", null, "Ada yang mau jajan? Klik “+ Catatan baru”, tulis siapa yang beli sama beli apa. Yang mau nitip tinggal nimbrung masukin nama."));
 }
+/* ---------- kalkulator mini: daftar belanjaan, totalnya masuk ke kolom nominal ---------- */
+const IKON_KALKU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h3.5"/></svg>';
+function tombolKalku(key) {
+  return h("button", {
+    type: "button", class: "btn-kalku", "data-kalku": key, "data-fk": "kalku:" + key, "aria-expanded": String(!!(S.kalku && S.kalku.key === key)),
+    "aria-label": "Kalkulator: jumlahin beberapa barang", title: "Kalkulator: jumlahin beberapa barang", html: IKON_KALKU,
+  });
+}
+function totalKalku(items) {
+  let total = 0, salah = -1;
+  items.forEach((it, i) => {
+    const v = parseNominal(it.harga);
+    if (Number.isNaN(v)) { if (salah < 0) salah = i; } else if (v) total += v;
+  });
+  return { total, salah };
+}
+function teksTotalKalku(items) {
+  const { total, salah } = totalKalku(items);
+  return { teks: salah >= 0 ? `Harga barang ke-${salah + 1} nggak kebaca` : `Total ${rp(total)}`, err: salah >= 0, bisa: salah < 0 && total > 0 };
+}
+function buildKalku() {
+  const k = S.kalku, t = teksTotalKalku(k.items);
+  return h("div", { class: "kalku", role: "group", "aria-label": "Kalkulator belanjaan" },
+    h("div", { class: "kalku-head" },
+      h("span", { class: "kalku-judul", html: IKON_KALKU }, "Kalkulator belanjaan"),
+      h("button", { type: "button", class: "kalku-x", "data-kalku-aksi": "tutup", "data-fk": "k-tutup", "aria-label": "Tutup kalkulator" }, "×")),
+    h("div", { class: "kalku-rows" }, k.items.map((it, i) => h("div", { class: "kalku-row", "data-i": i },
+      h("input", { type: "text", class: "k-nama", "data-fk": `k-nama:${i}`, maxlength: "40", autocomplete: "off", placeholder: "barang (opsional)", "aria-label": `Nama barang ke-${i + 1}`, value: it.nama }),
+      h("input", { type: "text", class: "k-harga", "data-fk": `k-harga:${i}`, inputmode: "decimal", autocomplete: "off", placeholder: "harga", "aria-label": `Harga barang ke-${i + 1}`, value: it.harga }),
+      h("button", { type: "button", class: "k-hapus", "data-kalku-aksi": "hapus", "data-fk": `k-hapus:${i}`, "aria-label": `Hapus barang ke-${i + 1}` }, "×")))),
+    h("div", { class: "kalku-bawah" },
+      h("button", { type: "button", class: "btn ghost small", "data-kalku-aksi": "tambah", "data-fk": "k-tambah" }, "+ Barang"),
+      h("span", { class: "kalku-total" + (t.err ? " err" : ""), "aria-live": "polite" }, t.teks),
+      h("button", { type: "button", class: "btn small primary", "data-kalku-aksi": "pakai", "data-fk": "k-pakai", disabled: !t.bisa }, "Pakai")));
+}
+/* Update total pas ngetik, tanpa gambar ulang (biar fokus & ketikan aman). */
+function updKalkuTotal(box) {
+  const t = teksTotalKalku(S.kalku.items), el = $(".kalku-total", box);
+  el.textContent = t.teks;
+  el.classList.toggle("err", t.err);
+  $('[data-kalku-aksi="pakai"]', box).disabled = !t.bisa;
+}
+
 /* Tulisan kecil di bawah nama: dibayar berapa, kurang/lebih, kepotong simpanan, kurangan yang kebawa. */
 function ketBayar(l) {
   if (l.jumlah == null) return null;
@@ -172,7 +216,9 @@ function buildLine(id, l, sendiri, ro) {
       sendiri ? null : ketBayar(l))));
   const teks = l.jumlah === 0 ? "ditraktir" : l.jumlah == null ? "" : rp(l.jumlah);
   let nom;
-  if (ed) nom = h("input", { class: "nom-edit", id: `nom-${id}-${l.id}`, "data-fk": "nom:" + l.id, inputmode: "decimal", autocomplete: "off", placeholder: "25k", value: S.editing.value, "aria-label": `Nominal ${l.nama}. Enter buat simpan, Esc buat batal.` });
+  if (ed) nom = h("span", { class: "nom-edit-wrap" },
+    h("input", { class: "nom-edit", id: `nom-${id}-${l.id}`, "data-fk": "nom:" + l.id, inputmode: "decimal", autocomplete: "off", placeholder: "25k", value: S.editing.value, "aria-label": `Nominal ${l.nama}. Bisa dijumlahin, misal 10k+5k. Enter buat simpan, Esc buat batal.` }),
+    tombolKalku(`e:${id}:${l.id}`));
   else if (ro) nom = h("span", { class: "n-nom" + (l.jumlah == null ? " belum" : "") }, l.jumlah == null ? "belum diitung" : teks);
   else if (l.jumlah == null) nom = h("button", { type: "button", class: "isi", "data-act": "edit-nom", "data-line": l.id, "data-fk": "isi:" + l.id, "aria-label": `Isi nominal ${l.nama}` }, "isi nominal");
   else nom = h("button", { type: "button", class: "nom-btn", "data-act": "edit-nom", "data-line": l.id, "data-fk": "isi:" + l.id, title: "Ganti nominal", "aria-label": `${teks}, ganti nominal ${l.nama}` }, teks);
@@ -195,6 +241,7 @@ function buildLine(id, l, sendiri, ro) {
       }, "Lunas")));
   }
   if (edBayar) li.append(buildBayarEdit(id, l));
+  if (ed && S.kalku && S.kalku.key === `e:${id}:${l.id}`) li.append(buildKalku());
   return li;
 }
 function buildJoin(id) {
@@ -202,7 +249,10 @@ function buildJoin(id) {
   return h("form", { class: "n-join", "data-id": id, novalidate: true },
     h("div", { class: "j-row" },
       h("input", { class: "j-nama", id: `j-nama-${id}`, "data-fk": "j-nama", list: "dl-nama", maxlength: "30", autocomplete: "off", placeholder: "nama kamu", "aria-label": "Nama kamu", value: j.nama }),
-      h("input", { class: "j-nom", id: `j-nom-${id}`, "data-fk": "j-nom", inputmode: "decimal", autocomplete: "off", placeholder: "nominal (nyusul)", "aria-label": "Nominal, boleh dikosongin dulu", value: j.nom })),
+      h("span", { class: "j-nom-wrap" },
+        h("input", { class: "j-nom", id: `j-nom-${id}`, type: "text", "data-fk": "j-nom", inputmode: "decimal", autocomplete: "off", placeholder: "nominal (nyusul)", "aria-label": "Nominal, boleh dikosongin dulu. Bisa dijumlahin, misal 10k+5k.", value: j.nom }),
+        tombolKalku("j:" + id))),
+    S.kalku && S.kalku.key === "j:" + id ? buildKalku() : null,
     h("input", { class: "j-pesan", id: `j-pesan-${id}`, "data-fk": "j-pesan", maxlength: "80", autocomplete: "off", placeholder: "nitip apa? misal: es kopi susu less sugar", "aria-label": "Nitip apa", value: j.pesan }),
     h("div", { class: "j-aksi" },
       h("button", { type: "submit", class: "btn small primary", "data-fk": "j-simpan" }, "Masukin aku!"),

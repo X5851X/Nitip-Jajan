@@ -10,6 +10,7 @@ const S = {
   aku: lsGet("nitipdong.aku") || "",
   editing: null,   // {id, lineId, value}    : isi nominal langsung di note
   bayar: null,     // {id, lineId, value}    : kotak ± "dibayar berapa" di note
+  kalku: null,     // {key, items:[{nama, harga}]} : kalkulator mini; key "r:baris" (form), "e:catatan:baris" (isi nominal), "j:catatan" (ikut nitip)
   join: null,      // {id, nama, pesan, nom} : form "aku nitip juga"
   confirm: null,   // {kind:"hapus", id} | {kind:"lunasin", c, d}
   form: null,      // {mode:"baru"|"ubah", id, asal}

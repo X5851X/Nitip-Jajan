@@ -13,7 +13,7 @@ Catatan titip jajan bareng dalam bentuk kalender dan sticky notes. Klik tanggal,
 ## Fiturnya
 
 - **Kalender + papan sticky notes.** Satu tanggal bisa punya banyak catatan (pagi kopi, siang mie ayam, dst). Sabtu–Minggu ditandai tanggal merah.
-- **Catatan baru:** siapa yang beli, beli apa, siapa aja yang nitip. Nominal boleh nyusul (`25`, `25k`, atau `25000` sama-sama jadi Rp25.000). Nama yang pernah nitip tinggal dipencet, nggak usah ngetik ulang.
+- **Catatan baru:** siapa yang beli, beli apa, siapa aja yang nitip. Nominal boleh nyusul (`25`, `25k`, atau `25000` sama-sama jadi Rp25.000), dan bisa langsung dijumlahin (`10k+5k+2,5`, `2x5k`). Ada kalkulator mini juga: daftar barang + harga, totalnya tinggal dipakai. Nama yang pernah nitip tinggal dipencet, nggak usah ngetik ulang.
 - **Ongkir, PPN, diskon, dan biaya lain** bisa ditambahin di catatan. Tagihan tiap orang dihitung otomatis: persen dan diskon dibagi sesuai harga pesanan, ongkir dibagi rata (cara baginya bisa diganti). Kalau yang beli juga pesen, isi pesanannya biar dia ikut kebagian dan hitungannya cocok sama nota. Hasilnya dibulatin ke atas.
 - **"Aku nitip juga ya!"** buat nambahin nama sendiri ke catatan orang.
 - **Transfer ke mana:** yang beli bisa nulis sampai 3 rekening atau e-wallet (bebas, misal BCA atau DANA). Infonya tampil di sticky note dan ikut masuk ke pesan pengingat.

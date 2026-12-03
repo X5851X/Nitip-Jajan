@@ -73,27 +73,41 @@ function umur(s) {
   return `${Math.max(1, Math.floor(n / 30))} bulan lalu`;
 }
 
-/* ---------- nominal: "25k", "25rb", "25.000", "25" -> 25000; kosong -> null; ngaco -> NaN ---------- */
-function parseNominal(raw) {
-  let s = String(raw ?? "").toLowerCase().replace(/rp\.?/g, "").replace(/\s+/g, "");
-  if (!s || /^[-–—]+$/.test(s)) return null;
-  let mult = 1, n;
+/* ---------- nominal: "25k", "25rb", "25.000", "25" -> 25000; kosong -> null; ngaco -> NaN ----------
+   Bisa ngitung juga: "10,5+2+5", "2x5k+3k", "20k-2k". Tiap suku di bawah 1000 tanpa k/rb artinya ribuan,
+   jadi "2x5" = 10 ribu dan "5+8" = 13 ribu. */
+function angkaNominal(s) { // satu angka, tanpa aturan "ribuan": { n, suf } atau null kalau ngaco
   const suf = s.match(/(k|rb|ribu|jt|juta)$/);
   if (suf) {
-    mult = suf[1] === "jt" || suf[1] === "juta" ? 1e6 : 1e3;
-    s = s.slice(0, -suf[1].length);
-    if (!/^\d+([.,]\d+)?$/.test(s)) return NaN;
-    n = parseFloat(s.replace(",", "."));
-  } else {
-    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
-    else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");
-    else if (/^\d+([.,]\d+)?$/.test(s)) s = s.replace(",", ".");
-    else return NaN;
-    n = parseFloat(s);
-    if (n > 0 && n < 1000) mult = 1000; // "25" hampir pasti maksudnya 25 ribu
+    const t = s.slice(0, -suf[1].length);
+    if (!/^\d+([.,]\d+)?$/.test(t)) return null;
+    return { n: parseFloat(t.replace(",", ".")) * (suf[1] === "jt" || suf[1] === "juta" ? 1e6 : 1e3), suf: true };
   }
-  const v = Math.round(n * mult);
-  return Number.isFinite(v) && v <= 1e9 ? v : NaN;
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");
+  else if (/^\d+([.,]\d+)?$/.test(s)) s = s.replace(",", ".");
+  else return null;
+  return { n: parseFloat(s), suf: false };
+}
+function parseNominal(raw) {
+  const s = String(raw ?? "").toLowerCase().replace(/rp\.?/g, "").replace(/\s+/g, "").replace(/[×x*]/g, "*").replace(/[–—−]/g, "-");
+  if (!s || /^-+$/.test(s)) return null;
+  let total = 0;
+  for (const suku of s.split(/(?=[+-])/)) { // "10+2-1" -> "10", "+2", "-1"
+    const tanda = suku[0] === "-" ? -1 : 1, isi = /^[+-]/.test(suku) ? suku.slice(1) : suku;
+    if (!isi) return NaN;
+    let nilai = 1, adaSuf = false;
+    for (const f of isi.split("*")) {
+      const a = f ? angkaNominal(f) : null;
+      if (!a) return NaN;
+      nilai *= a.n;
+      adaSuf = adaSuf || a.suf;
+    }
+    if (!adaSuf && nilai > 0 && nilai < 1000) nilai *= 1000; // "25" hampir pasti maksudnya 25 ribu
+    total += tanda * nilai;
+  }
+  const v = Math.round(total);
+  return Number.isFinite(v) && v >= 0 && v <= 1e9 ? v : NaN;
 }
 function previewNominal(raw) {
   const j = parseNominal(raw);

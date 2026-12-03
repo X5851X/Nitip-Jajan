@@ -289,7 +289,7 @@ button.polaroid:hover,button.polaroid:focus-visible{transform:translateY(calc(va
 @container (max-width:300px){
   .n-line{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
   .n-who{grid-row:span 2}
-  .n-line>.nom-btn,.n-line>.n-nom,.n-line>.isi,.n-line>.nom-edit,.n-line>.n-tombol,.n-line>.n-ket{justify-self:end}
+  .n-line>.nom-btn,.n-line>.n-nom,.n-line>.isi,.n-line>.nom-edit-wrap,.n-line>.n-tombol,.n-line>.n-ket{justify-self:end}
 }
 .n-ket{font-size:12px;font-weight:600;color:var(--ink-soft)}
 .n-ket.ok{color:var(--paid)}
@@ -471,7 +471,33 @@ button.polaroid:hover,button.polaroid:focus-visible{transform:translateY(calc(va
 .chip:hover{background:#fff}
 .rows{display:flex;flex-direction:column;gap:8px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr) 38px;gap:8px;align-items:start}
-.r-nom-wrap{display:flex;flex-direction:column;gap:2px;min-width:0}
+.r-nom-wrap{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0}
+/* kalkulator mini: ikon di ujung kolom nominal, panelnya kayak struk kecil */
+.btn-kalku{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--ink-soft);cursor:pointer}
+.btn-kalku svg{width:18px;height:18px}
+.btn-kalku:hover,.btn-kalku[aria-expanded="true"]{background:var(--accent-bg);color:var(--accent-ink)}
+.r-nom-wrap .btn-kalku{position:absolute;top:5px;right:5px}
+.r-nom-wrap input[type=text]{padding-right:40px}
+.nom-edit-wrap{display:inline-flex;align-items:center;gap:2px}
+.nom-edit-wrap input.nom-edit{width:96px;flex:none} /* ngalahin width:100% bawaan input, biar namanya nggak kegencet */
+.j-nom-wrap{position:relative;min-width:0}
+.j-nom-wrap .btn-kalku{position:absolute;top:50%;right:3px;margin-top:-15px}
+.j-nom-wrap input[type=text]{width:100%;padding-right:36px}
+.kalku{grid-column:1 / -1;display:flex;flex-direction:column;gap:8px;background:#FFFEFA;color:#2E211B;border:1.5px dashed rgb(46 33 27 / .35);border-radius:10px;padding:10px;box-shadow:0 6px 14px -8px rgb(70 45 25 / .45)}
+.kalku-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kalku-judul{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+.kalku-judul svg{width:16px;height:16px}
+.kalku-x{width:30px;height:30px;padding:0;border:0;border-radius:50%;background:transparent;color:rgb(46 33 27 / .7);font-size:20px;line-height:1;cursor:pointer}
+.kalku-x:hover{background:rgb(46 33 27 / .08)}
+.kalku-rows{display:flex;flex-direction:column;gap:6px}
+.kalku-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 34px;gap:6px}
+.kalku input[type=text]{padding:7px 9px;font-size:14px;background:#fff;border-color:rgb(46 33 27 / .25)}
+.kalku .k-harga{font-variant-numeric:tabular-nums}
+.k-hapus{width:34px;height:36px;border-radius:9px;border:1px solid rgb(46 33 27 / .25);background:transparent;color:rgb(46 33 27 / .7);font-size:18px;line-height:1;cursor:pointer}
+.k-hapus:hover{color:#A8331F;border-color:#A8331F}
+.kalku-bawah{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kalku-total{flex:1;text-align:right;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.kalku-total.err{color:#A8331F;font-size:12.5px}
 .r-nom{font-variant-numeric:tabular-nums}
 .r-preview{font-size:11.5px;color:var(--ink-soft);min-height:1.2em;padding-left:2px;font-variant-numeric:tabular-nums}
 .r-preview.err{color:var(--owe)}
@@ -551,7 +577,7 @@ button.polaroid:hover,button.polaroid:focus-visible{transform:translateY(calc(va
   .n-pm{width:36px;height:36px}
   .n-riwayat-btn{padding:8px 0}
   .tema span{padding:7px 12px}
-  .nom-edit{width:120px}
+  .nom-edit-wrap input.nom-edit{width:108px}
 }
 @media (prefers-reduced-motion:reduce){
   .note.baru,.note.sorot,.status[data-state="loading"] .dot,.parade .stk,.polaroid.cuci img{animation:none}

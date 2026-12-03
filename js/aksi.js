@@ -13,7 +13,8 @@ function tambahBaris(o = {}) {
     h("input", { class: "r-nama", id: "r-nama-" + id, type: "text", maxlength: "30", autocomplete: "off", placeholder: "nama, misal: kelinci", "aria-label": "Nama yang nitip", value: o.nama || "" }),
     h("input", { class: "r-pesan", id: "r-pesan-" + id, type: "text", maxlength: "80", autocomplete: "off", placeholder: "nitip apa (opsional)", "aria-label": "Nitip apa", value: o.pesanan || "" }),
     h("div", { class: "r-nom-wrap" },
-      h("input", { class: "r-nom", id: "r-nom-" + id, type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "nominal (nyusul)", "aria-label": "Nominal", value: nom }),
+      h("input", { class: "r-nom", id: "r-nom-" + id, type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "nominal (nyusul)", "aria-label": "Nominal. Bisa dijumlahin, misal 10k+5k.", value: nom }),
+      tombolKalku("r:" + id),
       h("span", { class: "r-preview" + (pv.err ? " err" : "") }, pv.text)),
     h("button", { type: "button", class: "r-hapus", "aria-label": "Hapus baris ini" }, "×"));
   $("#rows").append(row);
@@ -206,8 +207,97 @@ function bukaForm(mode, id) {
 }
 function tutupForm() {
   S.form = null;
+  if (S.kalku && S.kalku.key.startsWith("r:")) S.kalku = null;
   const dlg = $("#dlg");
   if (dlg.open) dlg.close();
+}
+
+/* ---------- kalkulator mini ---------- */
+const MAKS_BARANG = 20;
+const tutupKalkuNote = (awalan) => { if (S.kalku && S.kalku.key.startsWith(awalan)) S.kalku = null; };
+function kolomKalku(key) { // isi kolom nominal yang lagi dibantu kalkulator
+  const [jenis, a, b] = key.split(":");
+  if (jenis === "r") { const row = $(`#rows .row[data-id="${CSS.escape(a)}"]`); return row ? $(".r-nom", row).value : ""; }
+  if (jenis === "e") return S.editing && S.editing.id === a && S.editing.lineId === b ? S.editing.value : "";
+  return S.join && S.join.id === a ? S.join.nom : "";
+}
+/* Gambar ulang kalkulatornya, terus fokus ke `fk` (misal "k-nama:0"). */
+function renderKalku(key, fk) {
+  const [jenis, a] = key.split(":");
+  if (jenis === "r") {
+    for (const el of $$("#rows .kalku")) el.remove();
+    for (const b of $$("#rows .btn-kalku")) b.setAttribute("aria-expanded", String(!!(S.kalku && S.kalku.key === b.dataset.kalku)));
+    const row = $(`#rows .row[data-id="${CSS.escape(a)}"]`);
+    if (S.kalku && S.kalku.key === key && row) {
+      const box = buildKalku();
+      row.append(box);
+      const el = fk && $$("[data-fk]", box).find((x) => x.dataset.fk === fk);
+      if (el) el.focus();
+    } else if (row && fk) $(fk === "nom" ? ".r-nom" : ".btn-kalku", row).focus();
+    return;
+  }
+  S.fokus = fk ? { id: a, fk: fk === "nom" ? (jenis === "e" ? "nom:" + key.split(":")[2] : "j-nom") : fk } : null;
+  renderPapan();
+}
+function bukaKalku(key) {
+  if (!bolehNulis()) return;
+  const lama = S.kalku && S.kalku.key;
+  const isi = kolomKalku(key).trim(), awal = parseNominal(isi) > 0 ? [{ nama: "", harga: isi }] : [];
+  S.kalku = { key, items: [...awal, { nama: "", harga: "" }] };
+  if (!awal.length) S.kalku.items.push({ nama: "", harga: "" });
+  if (lama && lama !== key && lama.split(":")[0] !== key.split(":")[0]) renderKalku(lama); // yang lama di tempat lain ditutup
+  renderKalku(key, `k-nama:${awal.length}`);
+}
+function tutupKalku(balikFokus) {
+  const k = S.kalku;
+  if (!k) return;
+  S.kalku = null;
+  renderKalku(k.key, balikFokus ? "nom" : "");
+}
+function aksiKalku(aksi, el) {
+  const k = S.kalku;
+  if (!k) return;
+  if (aksi === "tutup") return tutupKalku(true);
+  if (aksi === "tambah") {
+    if (k.items.length >= MAKS_BARANG) { toast(`Maksimal ${MAKS_BARANG} barang ya.`); return; }
+    k.items.push({ nama: "", harga: "" });
+    return renderKalku(k.key, `k-nama:${k.items.length - 1}`);
+  }
+  if (aksi === "hapus") {
+    const i = Number(el.closest(".kalku-row").dataset.i);
+    k.items.splice(i, 1);
+    if (!k.items.length) k.items.push({ nama: "", harga: "" });
+    return renderKalku(k.key, `k-harga:${Math.min(i, k.items.length - 1)}`);
+  }
+  if (aksi === "pakai") pakaiKalku();
+}
+/* Totalnya masuk ke kolom nominal. Nama barangnya ngisi "nitip apa" kalau masih kosong. */
+function pakaiKalku() {
+  const k = S.kalku, { total, salah } = totalKalku(k.items);
+  if (salah >= 0 || !total) return;
+  const nama = k.items.map((it) => rapikan(it.nama)).filter(Boolean).join(", ").slice(0, 80);
+  const [jenis, a, b] = k.key.split(":");
+  S.kalku = null;
+  if (jenis === "r") {
+    const row = $(`#rows .row[data-id="${CSS.escape(a)}"]`);
+    renderKalku(k.key);
+    if (!row) return;
+    const nom = $(".r-nom", row), ps = $(".r-pesan", row);
+    nom.value = String(total);
+    nom.dispatchEvent(new Event("input", { bubbles: true }));
+    if (nama && !ps.value.trim()) { ps.value = nama; ps.dispatchEvent(new Event("input", { bubbles: true })); }
+    nom.focus();
+  } else if (jenis === "e") {
+    if (!S.editing || S.editing.id !== a || S.editing.lineId !== b) return renderPapan();
+    const l = cariBaris(a, b);
+    S.editing.value = String(total);
+    simpanNom(false, nama && l && !l.pesanan ? nama : "");
+  } else if (S.join && S.join.id === a) {
+    S.join.nom = String(total);
+    if (nama && !rapikan(S.join.pesan)) S.join.pesan = nama;
+    S.fokus = { id: a, fk: "j-nom" };
+    renderPapan();
+  }
 }
 async function simpanForm(ev) {
   ev.preventDefault();
@@ -297,6 +387,7 @@ function pilihTanggal(iso, gulir) {
   const d = parseTgl(iso);
   if (!d) return;
   S.tglPilih = iso; S.join = null; S.editing = null; S.bayar = null;
+  tutupKalkuNote("e:"); tutupKalkuNote("j:");
   S.bulan = [d.getFullYear(), d.getMonth()];
   try { history.replaceState(null, "", "#" + iso); } catch { /* abaikan */ }
   renderKalender();
@@ -340,24 +431,28 @@ function mulaiEditNom(id, lineId) {
 function batalNom() {
   const ed = S.editing; if (!ed) return;
   S.editing = null;
+  tutupKalkuNote("e:");
   S.fokus = { id: ed.id, fk: "isi:" + ed.lineId };
   renderPapan();
 }
-function simpanNom(dariBlur) {
+/* `pesananBaru` diisi dari kalkulator mini kalau "nitip apa"-nya masih kosong. */
+function simpanNom(dariBlur, pesananBaru) {
   const ed = S.editing; if (!ed) return;
   const j = parseNominal(ed.value);
   if (Number.isNaN(j)) {
-    toast(`Nominal “${ed.value.trim()}” gak kebaca. Coba tulis 25000 atau 25k.`);
-    if (dariBlur) { S.editing = null; renderPapan(); }
+    toast(`Nominal “${ed.value.trim()}” gak kebaca. Coba tulis 25000, 25k, atau 10k+5k.`);
+    if (dariBlur) { S.editing = null; tutupKalkuNote("e:"); renderPapan(); }
     return;
   }
   S.editing = null;
+  tutupKalkuNote("e:");
   const l = cariBaris(ed.id, ed.lineId);
   S.fokus = dariBlur ? null : { id: ed.id, fk: "isi:" + ed.lineId };
   renderPapan();
-  if (!l || j === l.harga) return;
+  if (!l || (j === l.harga && !pesananBaru)) return;
   const p = "orang." + ed.lineId + ".";
   const paths = { [p + "jumlah"]: j, diubah: Date.now() };
+  if (pesananBaru) paths[p + "pesanan"] = pesananBaru;
   if (j == null || j === 0) paths[p + "lunas"] = false;
   tambahRiwayat(paths, cariDoc(ed.id).data, j == null ? `ngosongin nominal ${l.nama}` : j === 0 ? `nandain ${l.nama} ditraktir`
     : `${l.harga == null ? "ngisi" : "ganti"} nominal ${l.nama}: ${rp(j)}`);
@@ -455,7 +550,7 @@ function bukaJoin(id) {
   S.fokus = { id, fk: S.aku ? "j-pesan" : "j-nama" };
   renderPapan();
 }
-function tutupJoin(id) { S.join = null; S.fokus = { id, fk: "ikut" }; renderPapan(); }
+function tutupJoin(id) { S.join = null; tutupKalkuNote("j:"); S.fokus = { id, fk: "ikut" }; renderPapan(); }
 async function simpanJoin(id) {
   const j = S.join;
   if (!j || j.id !== id) return;
@@ -721,10 +816,44 @@ function pasangEvent() {
     if (t.classList.contains("nom-edit")) {
       if (e.key === "Enter") { e.preventDefault(); simpanNom(false); }
       else if (e.key === "Escape") { e.preventDefault(); batalNom(); }
-    } else if (e.key === "Escape" && t.closest(".n-join")) { e.preventDefault(); tutupJoin(t.closest(".note").dataset.id); }
+    } else if (t.closest(".kalku")) return; // diurus sama kalkulatornya sendiri
+    else if (e.key === "Escape" && t.closest(".n-join")) { e.preventDefault(); tutupJoin(t.closest(".note").dataset.id); }
     else if (e.key === "Escape" && t.closest(".n-bayar-edit")) { e.preventDefault(); tutupBayar(); }
   });
-  papan.addEventListener("focusout", (e) => { if (e.target.classList.contains("nom-edit") && S.editing && !S.rebuilding) simpanNom(true); });
+  papan.addEventListener("focusout", (e) => {
+    if (!e.target.classList.contains("nom-edit") || !S.editing || S.rebuilding) return;
+    const ke = e.relatedTarget;
+    if (ke && ke.closest && ke.closest(".btn-kalku, .kalku")) return; // pindah ke kalkulator, jangan disimpan dulu
+    simpanNom(true);
+  });
+  // Kalkulator mini (di form, di isi nominal, dan di "aku nitip juga")
+  document.addEventListener("mousedown", (e) => { if (e.target.closest && e.target.closest(".btn-kalku")) e.preventDefault(); }); // fokus tetap di kolom nominal
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-kalku]");
+    if (b) { e.preventDefault(); if (S.kalku && S.kalku.key === b.dataset.kalku) tutupKalku(true); else bukaKalku(b.dataset.kalku); return; }
+    const a = e.target.closest && e.target.closest("[data-kalku-aksi]");
+    if (a) { e.preventDefault(); aksiKalku(a.dataset.kalkuAksi, a); }
+  });
+  document.addEventListener("input", (e) => {
+    const t = e.target, box = t.closest && t.closest(".kalku");
+    if (!box || !S.kalku) return;
+    const it = S.kalku.items[Number(t.closest(".kalku-row").dataset.i)];
+    if (!it) return;
+    if (t.classList.contains("k-nama")) it.nama = t.value;
+    else if (t.classList.contains("k-harga")) { it.harga = t.value; updKalkuTotal(box); }
+  });
+  document.addEventListener("keydown", (e) => {
+    const t = e.target, box = t.closest && t.closest(".kalku");
+    if (!box || !S.kalku) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); tutupKalku(true); return; }
+    if (e.key !== "Enter" || t.tagName !== "INPUT") return;
+    e.preventDefault(); // jangan sampai ke-submit form-nya
+    const row = t.closest(".kalku-row"), i = Number(row.dataset.i);
+    if (t.classList.contains("k-nama")) { $(".k-harga", row).focus(); return; }
+    const next = row.nextElementSibling;
+    if (next) $(".k-nama", next).focus();
+    else aksiKalku("tambah");
+  }, true);
 
   // Tiket "yang masih nyangkut"
   $("#rekap-body").addEventListener("click", (e) => {
@@ -812,6 +941,7 @@ function pasangEvent() {
   $("#btn-tambah-baris").addEventListener("click", () => { $(".r-nama", tambahBaris()).focus(); });
   $("#rows").addEventListener("input", (e) => {
     const t = e.target;
+    if (t.closest(".kalku")) return;
     if (t.classList.contains("r-pesan")) { updForm(); return; }
     if (t.classList.contains("r-nama")) renderNamaCepat();
     updTagihan();
@@ -858,6 +988,7 @@ function pasangEvent() {
   $("#rows").addEventListener("click", (e) => {
     const b = e.target.closest(".r-hapus"); if (!b) return;
     const row = b.closest(".row"), next = row.nextElementSibling || row.previousElementSibling;
+    if (S.kalku && S.kalku.key === "r:" + row.dataset.id) S.kalku = null;
     row.remove();
     if (!$("#rows").children.length) tambahBaris();
     $(".r-nama", next || $("#rows").lastElementChild).focus();
